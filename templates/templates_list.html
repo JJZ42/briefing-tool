@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}模板管理 — 一键写文{% endblock %}
+{% block content %}
+
+<!-- 新增模板卡片 -->
+<div class="card" id="add-card">
+    <div class="flex-between mb-2">
+        <h2 style="margin-bottom:0;">➕ 新增模板</h2>
+        <button class="btn btn-secondary btn-sm" onclick="toggleAddForm()" id="toggle-btn">收起</button>
+    </div>
+
+    <form id="add-form">
+        <div class="form-group">
+            <label for="tpl-title">模板标题</label>
+            <input type="text" id="tpl-title" placeholder="例如：关于做好防汛工作的通知" required>
+        </div>
+
+        <div class="flex-row mb-2">
+            <div class="form-group" style="flex:1;margin-bottom:0;">
+                <label for="tpl-category">分类</label>
+                <select id="tpl-category" style="width:100%;padding:10px 14px;border:1px solid #d0d5dd;border-radius:6px;font-size:14px;">
+                    <option value="通知">通知</option>
+                    <option value="简报">简报</option>
+                    <option value="纪要">纪要</option>
+                    <option value="报告">报告</option>
+                </select>
+            </div>
+            <div class="form-group" style="flex:2;margin-bottom:0;">
+                <label for="tpl-summary">摘要（用于 AI 匹配）</label>
+                <input type="text" id="tpl-summary" placeholder="一句话概括模板内容和用途">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="tpl-content">模板正文</label>
+            <textarea id="tpl-content" rows="12" placeholder="贴入模板全文..." required></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">保存模板</button>
+    </form>
+</div>
+
+<!-- 模板列表 -->
+<div class="card">
+    <h2>📚 模板库</h2>
+    <div id="templates-list">
+        <p class="text-muted">加载中...</p>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadTemplates() {
+    const container = document.getElementById('templates-list');
+    try {
+        const res = await fetch('/api/templates');
+        const templates = await res.json();
+
+        if (!templates.length) {
+            container.innerHTML = '<p class="text-muted">暂无模板，请先新增</p>';
+            return;
+        }
+
+        let html = '<div class="table-wrap"><table><thead><tr>'
+            + '<th>标题</th><th>分类</th><th>摘要</th><th>时间</th><th>操作</th>'
+            + '</tr></thead><tbody>';
+
+        for (const t of templates) {
+            const tagClass = {
+                '通知': 'tag tag-notice',
+                '简报': 'tag tag-brief',
+                '纪要': 'tag tag-minutes',
+                '报告': 'tag tag-report'
+            }[t.category] || 'tag';
+
+            html += '<tr>'
+                + '<td><strong>' + escapeHtml(t.title) + '</strong></td>'
+                + '<td><span class="' + tagClass + '">' + escapeHtml(t.category) + '</span></td>'
+                + '<td class="text-muted">' + escapeHtml(t.summary || '—') + '</td>'
+                + '<td class="text-muted">' + escapeHtml(t.created_at || '') + '</td>'
+                + '<td><button class="btn btn-danger btn-sm" onclick="deleteTemplate(' + t.id + ', this)">删除</button></td>'
+                + '</tr>';
+        }
+
+        html += '</tbody></table></div>';
+        container.innerHTML = html;
+
+    } catch (err) {
+        container.innerHTML = '<p style="color:#e74c3c">加载失败</p>';
+        console.error(err);
+    }
+}
+
+document.getElementById('add-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+
+    const data = {
+        title: document.getElementById('tpl-title').value.trim(),
+        category: document.getElementById('tpl-category').value,
+        summary: document.getElementById('tpl-summary').value.trim(),
+        content: document.getElementById('tpl-content').value.trim()
+    };
+
+    if (!data.title || !data.content) {
+        showToast('标题和内容不能为空');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+
+    try {
+        const res = await fetch('/api/templates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        const result = await res.json();
+
+        if (res.ok) {
+            showToast('模板已保存');
+            document.getElementById('tpl-title').value = '';
+            document.getElementById('tpl-summary').value = '';
+            document.getElementById('tpl-content').value = '';
+            loadTemplates();
+        } else {
+            showToast(result.error || '保存失败');
+        }
+    } catch (err) {
+        showToast('网络错误');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '保存模板';
+    }
+});
+
+async function deleteTemplate(id, btn) {
+    if (!confirm('确定要删除这个模板吗？')) return;
+    btn.disabled = true;
+    try {
+        await apiDelete('/api/templates/' + id);
+        showToast('已删除');
+        loadTemplates();
+    } catch (err) {
+        showToast('删除失败');
+        btn.disabled = false;
+    }
+}
+
+function toggleAddForm() {
+    const form = document.getElementById('add-form');
+    const btn = document.getElementById('toggle-btn');
+    if (form.style.display === 'none') {
+        form.style.display = '';
+        btn.textContent = '收起';
+    } else {
+        form.style.display = 'none';
+        btn.textContent = '展开';
+    }
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+loadTemplates();
+</script>
+{% endblock %}

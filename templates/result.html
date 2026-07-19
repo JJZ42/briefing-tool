@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ record.topic }} — 生成结果{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="flex-between mb-2">
+        <h2 style="margin-bottom:0;">📄 {{ record.topic }}</h2>
+        <div class="flex-row">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult()">📋 复制</button>
+            <a class="btn btn-secondary btn-sm" href="/api/result/{{ record.id }}/docx">📥 下载 .docx</a>
+        </div>
+    </div>
+
+    <p class="text-muted mb-1">
+        生成时间：{{ record.created_at }}
+        {% if record.template_title %}
+        &nbsp;|&nbsp; 参考模板：{{ record.template_title }}
+        {% endif %}
+    </p>
+
+    <div class="result-box">{{ record.result }}</div>
+
+    <div class="flex-row mt-2">
+        <a href="/" class="btn btn-primary btn-sm">新建生成</a>
+        <a href="/history" class="btn btn-secondary btn-sm">返回历史记录</a>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyResult() {
+    const text = document.querySelector('.result-box').textContent;
+    copyText(text);
+}
+</script>
+{% endblock %}

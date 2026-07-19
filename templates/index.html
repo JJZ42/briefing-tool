@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}一键写文 — 生成文章{% endblock %}
+{% block content %}
+
+<div class="card">
+    <h2>✍️ 一键生成公文</h2>
+    <p class="text-muted mb-2">输入关键词或通知事项，AI 自动匹配模板并生成格式规范的初稿。</p>
+
+    <form id="generate-form">
+        <div class="form-group">
+            <label for="topic">文章主题 / 通知事项</label>
+            <input type="text" id="topic" placeholder="例如：关于开展2024年安全生产月活动的通知">
+        </div>
+
+        <div class="form-group">
+            <label for="keywords">关键词 / 要点（每行一个）</label>
+            <textarea id="keywords" rows="5" placeholder="例如：&#10;安全生产月&#10;隐患排查&#10;应急演练&#10;6月1日至30日&#10;全员参与"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="submit-btn">
+            生成文章
+        </button>
+    </form>
+</div>
+
+<!-- 结果展示区（初始隐藏） -->
+<div class="card" id="result-card" style="display:none;">
+    <div class="flex-between mb-2">
+        <h2 style="margin-bottom:0;">📄 生成结果</h2>
+        <div class="flex-row">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult()">📋 复制</button>
+            <a class="btn btn-secondary btn-sm" id="download-link" href="#">📥 下载 .docx</a>
+        </div>
+    </div>
+    <p class="text-muted mb-1" id="matched-info"></p>
+    <div class="result-box" id="result-content"></div>
+    <div class="flex-row mt-2">
+        <a href="/history" class="btn btn-secondary btn-sm">查看历史记录</a>
+        <button class="btn btn-primary btn-sm" onclick="resetForm()">重新生成</button>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentResultId = null;
+let currentResultText = '';
+
+document.getElementById('generate-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const topic = document.getElementById('topic').value.trim();
+    const keywords = document.getElementById('keywords').value.trim();
+
+    if (!topic && !keywords) {
+        showToast('请输入主题或关键词');
+        return;
+    }
+
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 生成中...';
+
+    try {
+        const res = await fetch('/api/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic, keywords })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            showToast(data.error || '生成失败');
+            return;
+        }
+
+        currentResultId = data.id;
+        currentResultText = data.result;
+
+        document.getElementById('result-content').textContent = data.result;
+        document.getElementById('matched-info').textContent =
+            '匹配模板：' + (data.matched_template || '默认模板');
+        document.getElementById('download-link').href = '/api/result/' + data.id + '/docx';
+        document.getElementById('result-card').style.display = 'block';
+
+        // 滚动到结果
+        document.getElementById('result-card').scrollIntoView({ behavior: 'smooth' });
+
+    } catch (err) {
+        showToast('网络错误，请重试');
+        console.error(err);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '生成文章';
+    }
+});
+
+function copyResult() {
+    copyText(currentResultText);
+}
+
+function resetForm() {
+    document.getElementById('result-card').style.display = 'none';
+    document.getElementById('topic').value = '';
+    document.getElementById('keywords').value = '';
+    currentResultId = null;
+    currentResultText = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+{% endblock %}

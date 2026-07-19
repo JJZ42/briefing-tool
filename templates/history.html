@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}历史记录 — 一键写文{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="flex-between mb-2">
+        <h2 style="margin-bottom:0;">📋 历史记录</h2>
+        <a href="/" class="btn btn-primary btn-sm">新建生成</a>
+    </div>
+
+    <div id="history-list">
+        <p class="text-muted">加载中...</p>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadHistory() {
+    const container = document.getElementById('history-list');
+    try {
+        const res = await fetch('/api/history');
+        const records = await res.json();
+
+        if (!records.length) {
+            container.innerHTML = '<p class="text-muted">暂无历史记录</p>';
+            return;
+        }
+
+        let html = '<div class="table-wrap"><table><thead><tr>'
+            + '<th>主题</th><th>关键词</th><th>参考模板</th><th>时间</th><th>操作</th>'
+            + '</tr></thead><tbody>';
+
+        for (const r of records) {
+            html += '<tr>'
+                + '<td><a href="/result/' + r.id + '">' + escapeHtml(r.topic) + '</a></td>'
+                + '<td class="text-muted">' + escapeHtml(r.keywords || '—') + '</td>'
+                + '<td class="text-muted">' + escapeHtml(r.template_title || '—') + '</td>'
+                + '<td class="text-muted">' + escapeHtml(r.created_at || '') + '</td>'
+                + '<td><button class="btn btn-danger btn-sm" onclick="deleteRecord(' + r.id + ', this)">删除</button></td>'
+                + '</tr>';
+        }
+
+        html += '</tbody></table></div>';
+        container.innerHTML = html;
+
+    } catch (err) {
+        container.innerHTML = '<p style="color:#e74c3c">加载失败</p>';
+        console.error(err);
+    }
+}
+
+async function deleteRecord(id, btn) {
+    if (!confirm('确定要删除这条记录吗？')) return;
+    btn.disabled = true;
+    try {
+        await apiDelete('/api/history/' + id);
+        showToast('已删除');
+        loadHistory();
+    } catch (err) {
+        showToast('删除失败');
+        btn.disabled = false;
+    }
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+loadHistory();
+</script>
+{% endblock %}
