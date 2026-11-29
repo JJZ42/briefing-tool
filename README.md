@@ -61,7 +61,7 @@ flowchart TD
     P --> G
     G --> H[("SQLite<br/>history 表")]
     G --> R["结果页<br/>/result/&lt;history_id&gt;"]
-    R -->|GET /api/result/&lt;id&gt;/docx| D["export_docx()<br/>python-docx"]
+    R -->|GET /api/result/:id/docx| D["export_docx()<br/>python-docx"]
     D --> W["📄 .docx 下载"]
 ```
 
